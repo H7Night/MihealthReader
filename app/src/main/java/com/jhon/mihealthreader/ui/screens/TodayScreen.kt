@@ -1,14 +1,11 @@
 package com.jhon.mihealthreader.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +44,7 @@ import com.jhon.mihealthreader.ui.ExtractionState
 import com.jhon.mihealthreader.ui.Metric
 import com.jhon.mihealthreader.ui.component.GhIconActionButton
 import com.jhon.mihealthreader.ui.component.GhIconPill
+import com.jhon.mihealthreader.ui.component.GhCard
 import com.jhon.mihealthreader.ui.component.GhListRow
 import com.jhon.mihealthreader.ui.component.GhLoadingState
 import com.jhon.mihealthreader.ui.component.GhPillButton
@@ -119,26 +115,27 @@ fun TodayScreen(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(0.8f), horizontalAlignment = Alignment.CenterHorizontally) {
-                GhRing(
-                    progress = ghRingProgress(weekly.days, 7),
-                    centerValue = stringResource(R.string.today_ring_progress, weekly.days, 7),
-                    centerLabel = stringResource(R.string.today_ring_label),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                )
-                Text(
-                    stringResource(R.string.today_workout_minutes, weekly.minutes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            GhCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GhRing(
+                        progress = ghRingProgress(weekly.days, 7),
+                        centerValue = stringResource(R.string.today_ring_progress, weekly.days, 7),
+                        centerLabel = stringResource(R.string.today_ring_label),
+                        modifier = Modifier.width(112.dp),
+                    )
+                    Spacer(Modifier.width(20.dp))
+                    Text(
+                        stringResource(R.string.today_workout_minutes, weekly.minutes),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
-            Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeroCard(
+            HeroCard(
                     tone = GhTone.Primary,
                     icon = Icons.Filled.DirectionsWalk,
                     title = stringResource(R.string.metric_steps),
@@ -152,7 +149,7 @@ fun TodayScreen(
                     },
                     onClick = { onOpenDetail(Metric.STEPS) },
                 )
-                HeroCard(
+            HeroCard(
                     tone = GhTone.Tertiary,
                     icon = Icons.Filled.Nightlight,
                     title = stringResource(R.string.metric_sleep),
@@ -166,7 +163,7 @@ fun TodayScreen(
                     },
                     onClick = { onOpenDetail(Metric.SLEEP) },
                 )
-                HeroCard(
+            HeroCard(
                     tone = GhTone.Secondary,
                     icon = Icons.Filled.Favorite,
                     title = stringResource(R.string.metric_hr),
@@ -180,30 +177,10 @@ fun TodayScreen(
                     ),
                     onClick = { onOpenDetail(Metric.HR) },
                 )
-            }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            repeat(3) { index ->
-                Box(
-                    Modifier
-                        .padding(horizontal = 3.dp)
-                        .width(if (index == 0) 18.dp else 8.dp)
-                        .height(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index == 0) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        ),
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -227,9 +204,9 @@ fun TodayScreen(
         }
 
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(

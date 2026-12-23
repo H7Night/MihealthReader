@@ -8,6 +8,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -21,8 +22,14 @@ fun GhTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () 
         darkTheme -> GhDarkFallback
         else -> GhLightFallback
     }
+    val layeredScheme = colorScheme.copy(
+        background = lerp(colorScheme.background, colorScheme.primary, 0.04f),
+        surface = lerp(colorScheme.surface, colorScheme.primary, 0.03f),
+        surfaceContainerLow = lerp(colorScheme.surfaceContainerLow, colorScheme.primaryContainer, 0.06f),
+        surfaceContainer = lerp(colorScheme.surfaceContainer, colorScheme.primaryContainer, 0.10f),
+    )
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = layeredScheme,
         typography = GhTypography,
         shapes = GhShapes,
         content = content,
