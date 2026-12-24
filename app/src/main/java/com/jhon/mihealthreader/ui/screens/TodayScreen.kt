@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,7 +35,6 @@ import com.jhon.mihealthreader.data.TodaySummary
 import com.jhon.mihealthreader.local.LocalSummary
 import com.jhon.mihealthreader.ui.ExtractionState
 import com.jhon.mihealthreader.ui.Metric
-import com.jhon.mihealthreader.ui.component.GhIconActionButton
 import com.jhon.mihealthreader.ui.component.GhListRow
 import com.jhon.mihealthreader.ui.component.GhLoadingState
 import com.jhon.mihealthreader.ui.component.shouldShowLoading
@@ -94,12 +91,9 @@ fun TodayScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.title_today), style = MaterialTheme.typography.titleLarge)
-                Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)), style = MaterialTheme.typography.bodyMedium)
-            }
-            GhIconActionButton(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onGoSettings)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.title_today), style = MaterialTheme.typography.titleLarge)
+            Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)), style = MaterialTheme.typography.bodyMedium)
         }
         Text(
             updateStatusLine(extractionState, summary.lastExtractedAt),
