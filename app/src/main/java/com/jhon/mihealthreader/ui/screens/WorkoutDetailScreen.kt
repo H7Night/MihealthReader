@@ -4,15 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,61 +69,28 @@ fun WorkoutDetailScreen(
         GhTopBar(workout.typeName, onBack)
         val sport = SportColors.of(workout.type)
         Surface(
-            color = sport.copy(alpha = 0.14f),
-            contentColor = scheme.onSurface,
+            color = scheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                GhIconPill(
-                    SportIcons.of(workout.type),
-                    null,
-                    sport.copy(alpha = 0.20f),
-                    scheme.onSurface,
-                )
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(workout.typeName, style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        formatDateTime(workout.start),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(workout.calories.toString(), style = MaterialTheme.typography.displaySmall)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GhIconPill(SportIcons.of(workout.type), null, sport.copy(alpha = 0.14f), scheme.onSurface)
+                    Column {
+                        Text(stringResource(R.string.detail_duration), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            " " + stringResource(R.string.unit_kcal),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            formatDurationText(workout.durationSec),
+                            style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                 }
+                Text(formatDateTime(workout.start), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                HorizontalDivider(color = scheme.outlineVariant)
+                WorkoutReading(stringResource(R.string.detail_calories), "${workout.calories} " + stringResource(R.string.unit_kcal))
+                WorkoutReading(stringResource(R.string.detail_avg_hr), workout.avgHr?.let { "$it " + stringResource(R.string.unit_bpm) } ?: "—")
+                WorkoutReading(stringResource(R.string.detail_max_hr), workout.maxHr?.let { "$it " + stringResource(R.string.unit_bpm) } ?: "—")
+                WorkoutReading(stringResource(R.string.detail_distance), workout.distanceMeters?.let { "$it " + stringResource(R.string.unit_meters) } ?: "—")
             }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(
-                stringResource(R.string.detail_duration),
-                formatDurationText(workout.durationSec),
-                Modifier.weight(1f),
-            )
-            StatTile(
-                stringResource(R.string.detail_avg_hr),
-                "${workout.avgHr ?: "—"} " + stringResource(R.string.unit_bpm),
-                Modifier.weight(1f),
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(
-                stringResource(R.string.detail_max_hr),
-                "${workout.maxHr ?: "—"} " + stringResource(R.string.unit_bpm),
-                Modifier.weight(1f),
-            )
-            StatTile(
-                stringResource(R.string.detail_distance),
-                workout.distanceMeters?.let { "$it " + stringResource(R.string.unit_meters) } ?: "—",
-                Modifier.weight(1f),
-            )
         }
 
         val samples = remember(heart, workout) {
@@ -152,14 +118,10 @@ fun WorkoutDetailScreen(
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier) {
-    GhCard(modifier = modifier) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(value, style = MaterialTheme.typography.titleLarge)
+private fun WorkoutReading(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
     }
 }
 

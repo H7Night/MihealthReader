@@ -1,43 +1,39 @@
 package com.jhon.mihealthreader.ui
 
 import android.content.Context
-import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jhon.mihealthreader.BuildConfig
 import com.jhon.mihealthreader.R
+import com.jhon.mihealthreader.backup.WebDavClient
+import com.jhon.mihealthreader.backup.backupName
+import com.jhon.mihealthreader.data.ExportManager
 import com.jhon.mihealthreader.data.ParsedRepository
 import com.jhon.mihealthreader.data.health.HealthConnectManager
 import com.jhon.mihealthreader.di.IoDispatcher
 import com.jhon.mihealthreader.discover.TargetFinder
-import com.jhon.mihealthreader.local.HealthConnectPreferences
-import com.jhon.mihealthreader.dump.Dumper
-import com.jhon.mihealthreader.dump.ManifestData
-import com.jhon.mihealthreader.dump.ManifestWriter
 import com.jhon.mihealthreader.extract.Extractor
+import com.jhon.mihealthreader.local.HealthConnectPreferences
 import com.jhon.mihealthreader.local.LocalStore
 import com.jhon.mihealthreader.local.LocalSummary
 import com.jhon.mihealthreader.parse.Normalizer
 import com.jhon.mihealthreader.root.PrivilegedShell
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.time.Instant
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class ExtractionViewModel @Inject constructor(
     private val rootShell: PrivilegedShell,
     private val targetFinder: TargetFinder,
     private val extractor: Extractor,
-    private val dumper: Dumper,
-    private val manifestWriter: ManifestWriter,
     private val localStore: LocalStore,
     val parsedRepository: ParsedRepository,
     private val healthConnectManager: HealthConnectManager,
@@ -46,8 +42,6 @@ class ExtractionViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    private val androidVersion = Build.VERSION.SDK_INT
-    private val appVersion = BuildConfig.VERSION_NAME
     val exportsDir: File = File(context.filesDir, "exports")
 
     private val healthConnectPreferences = HealthConnectPreferences(context)
@@ -73,7 +67,7 @@ class ExtractionViewModel @Inject constructor(
     private val _healthConnectMessage = MutableStateFlow<String?>(null)
     val healthConnectMessage: StateFlow<String?> = _healthConnectMessage.asStateFlow()
 
-    private var running = false
+    private val running = AtomicBoolean()
 
     init {
         viewModelScope.launch(io) {
@@ -84,8 +78,7 @@ class ExtractionViewModel @Inject constructor(
     }
 
     fun start() {
-        if (running) return
-        running = true
+        if (!running.compareAndSet(false, true)) return
         viewModelScope.launch(io) { runExtraction() }
     }
 
@@ -100,18 +93,18 @@ class ExtractionViewModel @Inject constructor(
      * root is known to be denied, or the last sync was less than [MIN_AUTO_INTERVAL_MS] ago.
      */
     fun onForeground() {
-        if (running) return
+        if (running.get()) return
         if (_rootGranted.value == false) return
         viewModelScope.launch(io) {
-            if (running) return@launch
+            if (running.get()) return@launch
             val last = localStore.summary().lastExtractedAt
             if (last != null && System.currentTimeMillis() - last < MIN_AUTO_INTERVAL_MS) return@launch
-            running = true
-            runExtraction()
+            if (running.compareAndSet(false, true)) runExtraction()
         }
     }
 
     private suspend fun runExtraction() {
+        val staging = File(context.cacheDir, "health-extraction")
         try {
             _state.value = ExtractionState.Running(context.getString(R.string.extract_step_check_root))
             if (!rootShell.isGranted()) {
@@ -120,40 +113,25 @@ class ExtractionViewModel @Inject constructor(
             }
 
             _state.value = ExtractionState.Running(context.getString(R.string.extract_step_locate))
-            val target = targetFinder.findCandidates().firstOrNull()
+            val target = targetFinder.findCandidates().firstNotNullOfOrNull { candidate ->
+                val fitnessDb = candidate.dbFiles.firstOrNull { it.substringAfterLast('/') == "fitness_data" }
+                    ?: return@firstNotNullOfOrNull null
+                val needed = setOf(fitnessDb, "$fitnessDb-wal", "$fitnessDb-journal")
+                candidate.copy(dbFiles = candidate.dbFiles.filter { it in needed })
+            }
             if (target == null) {
                 _state.value = ExtractionState.Error(context.getString(R.string.extract_error_target_missing))
                 return
             }
 
             _state.value = ExtractionState.Running(context.getString(R.string.extract_step_copy))
-            val snapshot = extractor.extract(target, exportsDir)
-
-            _state.value = ExtractionState.Running(context.getString(R.string.extract_step_export))
-            val sidecarSuffixes = listOf("-wal", "-shm", "-journal")
-            val dbFiles = snapshot.files.filter { file ->
-                file.isFile && sidecarSuffixes.none { file.name.endsWith(it) }
-            }
-            val results = dbFiles.map { db ->
-                val relative = db.relativeToOrNull(snapshot.directory)?.path ?: db.name
-                dumper.dump(db, File(snapshot.root, "json/$relative"))
-            }
-
-            manifestWriter.write(
-                ManifestData(
-                    exportedAt = Instant.now().toString(),
-                    sourcePackage = snapshot.sourcePackage,
-                    androidVersion = androidVersion,
-                    appVersion = appVersion,
-                    databases = results,
-                ),
-                File(snapshot.root, "manifest.json"),
-            )
+            check(staging.deleteRecursively() && staging.mkdirs())
+            val snapshot = extractor.extract(target, staging)
 
             _state.value = ExtractionState.Running(context.getString(R.string.extract_step_parse))
             val parsed = normalizer.normalize(snapshot.root)
-
             val saved = localStore.save(parsed, snapshot.sourcePackage, System.currentTimeMillis())
+            ExportManager(exportsDir).publishNormalized(parsed.outputFile)
             _summary.value = localStore.summary()
 
             // Best-effort Health Connect write; only when the user opted in, and never
@@ -162,17 +140,28 @@ class ExtractionViewModel @Inject constructor(
                 runCatching { healthConnectManager.sync() }
             }
 
-            _state.value = ExtractionState.Success(
-                snapshot = snapshot.root,
-                tableCount = results.sumOf { it.tables.size },
-                newRecords = saved.newRecords,
-            )
+            _state.value = ExtractionState.Success(newRecords = saved.newRecords)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
             _state.value = ExtractionState.Error(e.message ?: e.toString())
         } finally {
-            running = false
+            staging.deleteRecursively()
+            running.set(false)
+        }
+    }
+
+    internal suspend fun uploadDatabase(client: WebDavClient): String = withContext(io) {
+        val archive = File.createTempFile("webdav-room-", ".zip", context.cacheDir)
+        try {
+            localStore.writeDatabaseBackup(archive)
+            val name = backupName("mihealthreader", "zip")
+            client.upload(name, "application/zip", archive.length()) { output ->
+                archive.inputStream().use { it.copyTo(output) }
+            }
+            name
+        } finally {
+            archive.delete()
         }
     }
 

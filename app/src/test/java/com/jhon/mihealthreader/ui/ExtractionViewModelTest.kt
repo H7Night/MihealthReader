@@ -1,14 +1,11 @@
 package com.jhon.mihealthreader.ui
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import com.jhon.mihealthreader.data.ParsedRepository
 import com.jhon.mihealthreader.data.health.HealthConnectManager
 import com.jhon.mihealthreader.discover.TargetApp
 import com.jhon.mihealthreader.discover.TargetFinder
-import com.jhon.mihealthreader.dump.DbDumpResult
-import com.jhon.mihealthreader.dump.Dumper
-import com.jhon.mihealthreader.dump.ManifestWriter
-import com.jhon.mihealthreader.dump.TableDump
 import com.jhon.mihealthreader.extract.Extractor
 import com.jhon.mihealthreader.extract.Snapshot
 import com.jhon.mihealthreader.local.HealthConnectPreferences
@@ -97,15 +94,11 @@ class ExtractionViewModelTest {
         root: PrivilegedShell,
         finder: TargetFinder,
         extractor: Extractor,
-        dumper: Dumper,
-        writer: ManifestWriter,
         hc: HealthConnectManager = HealthConnectManager(RuntimeEnvironment.getApplication(), store),
     ) = ExtractionViewModel(
         rootShell = root,
         targetFinder = finder,
         extractor = extractor,
-        dumper = dumper,
-        manifestWriter = writer,
         localStore = store,
         parsedRepository = ParsedRepository(store),
         healthConnectManager = hc,
@@ -123,21 +116,27 @@ class ExtractionViewModelTest {
         }
     }
 
-    private fun successfulVm(hc: HealthConnectManager): ExtractionViewModel {
-        val root = File(tmp.root, "success-${System.nanoTime()}").apply { mkdirs() }
-        val raw = File(root, "raw/com.xiaomi.wearable/databases").apply { mkdirs() }
-        val dbFile = File(raw, "mi.db").apply { writeText("x") }
-        return viewModel(
-            granted(),
-            { listOf(TargetApp("com.xiaomi.wearable", "/data/data/com.xiaomi.wearable/databases", listOf("mi.db"))) },
-            Extractor { _, _ -> Snapshot(root, raw, "com.xiaomi.wearable", listOf(dbFile)) },
-            Dumper { db, _ ->
-                DbDumpResult(db.name, true, listOf(TableDump("t", 2, File("json/${db.name}/t.json"))))
-            },
-            ManifestWriter(),
-            hc,
-        )
-    }
+    private fun successfulVm(
+        hc: HealthConnectManager = HealthConnectManager(RuntimeEnvironment.getApplication(), store),
+        beforeExtract: (TargetApp) -> Unit = {},
+    ): ExtractionViewModel = viewModel(
+        granted(),
+        {
+            listOf(
+                TargetApp("com.xiaomi.wearable", "/source", listOf("extra.db", "fitness_data", "fitness_data-wal")),
+            )
+        },
+        Extractor { target, staging ->
+            beforeExtract(target)
+            val raw = File(staging, "raw/com.xiaomi.wearable/databases").apply { mkdirs() }
+            val dbFile = File(raw, "fitness_data")
+            SQLiteDatabase.openOrCreateDatabase(dbFile, null).use {
+                it.execSQL("CREATE TABLE fixture (id INTEGER)")
+            }
+            Snapshot(staging, raw, target.packageName, listOf(dbFile))
+        },
+        hc,
+    )
 
     @Test
     fun `errors when root denied`() = runTest(main) {
@@ -149,8 +148,6 @@ class ExtractionViewModelTest {
             },
             { emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         vm.start()
         advanceUntilIdle()
@@ -163,8 +160,6 @@ class ExtractionViewModelTest {
             granted(),
             { emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         vm.start()
         advanceUntilIdle()
@@ -172,28 +167,18 @@ class ExtractionViewModelTest {
     }
 
     @Test
-    fun `success writes manifest and reports table count`() = runTest(main) {
-        val root = File(tmp.root, "T1").apply { mkdirs() }
-        val raw = File(root, "raw/com.xiaomi.wearable/databases").apply { mkdirs() }
-        val dbFile = File(raw, "mi.db").apply { writeText("x") }
-        val extractor = Extractor { _, _ -> Snapshot(root, raw, "com.xiaomi.wearable", listOf(dbFile)) }
-        val dumper = Dumper { db, _ ->
-            DbDumpResult(db.name, true, listOf(TableDump("t", 2, File("json/${db.name}/t.json"))))
+    fun `refresh copies only fitness data and keeps one normalized export`() = runTest(main) {
+        val vm = successfulVm { target ->
+            assertEquals(listOf("fitness_data", "fitness_data-wal"), target.dbFiles)
         }
-        val vm = viewModel(
-            granted(),
-            { listOf(TargetApp("com.xiaomi.wearable", "/data/data/com.xiaomi.wearable/databases", listOf("mi.db"))) },
-            extractor,
-            dumper,
-            ManifestWriter(),
-        )
-        vm.start()
-        advanceUntilIdle()
+        repeat(2) {
+            vm.start()
+            advanceUntilIdle()
+            assertTrue(vm.state.value is ExtractionState.Success)
+        }
 
-        val state = vm.state.value as ExtractionState.Success
-        assertEquals(1, state.tableCount)
-        assertEquals(0, state.newRecords)
-        assertTrue(File(state.snapshot, "manifest.json").exists())
+        assertEquals(listOf("normalized.json"), vm.exportsDir.list()?.toList())
+        assertEquals(false, File(RuntimeEnvironment.getApplication().cacheDir, "health-extraction").exists())
     }
 
     @Test
@@ -213,8 +198,6 @@ class ExtractionViewModelTest {
             granted(),
             { emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         advanceUntilIdle()
         assertEquals(1, vm.summary.value.stepSamples)
@@ -229,8 +212,6 @@ class ExtractionViewModelTest {
             granted(),
             finder,
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         vm.start()
         vm.start()
@@ -266,8 +247,6 @@ class ExtractionViewModelTest {
             granted(),
             { calls++; emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         advanceUntilIdle()
         vm.onForeground()
@@ -283,8 +262,6 @@ class ExtractionViewModelTest {
             granted(),
             { calls++; emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         advanceUntilIdle()
         vm.onForeground()
@@ -299,8 +276,6 @@ class ExtractionViewModelTest {
             denied(),
             { calls++; emptyList() },
             { _, _ -> error("extractor should not run") },
-            { _, _ -> error("dumper should not run") },
-            ManifestWriter(),
         )
         advanceUntilIdle()
         vm.onForeground()

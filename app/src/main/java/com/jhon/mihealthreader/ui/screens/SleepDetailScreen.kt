@@ -100,7 +100,7 @@ fun SleepDetailScreen(
         )
 
         val pagePill = MaterialTheme.colorScheme.surfaceContainer
-        Text(formatMinutesText(session.durationMinutes), style = MaterialTheme.typography.displaySmall)
+        Text(formatMinutesText(session.durationMinutes), style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"))
         val dayNaps = remember(sleep, session) {
             SleepSummary.napsOnDay(sleep, SleepSummary.endDate(session)).filter { it !== session }
         }
@@ -121,20 +121,6 @@ fun SleepDetailScreen(
             }
         }
 
-        GhCard {
-            Text(stringResource(R.string.sleep_analysis), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatItem(stringResource(R.string.sleep_total), formatMinutesText(session.durationMinutes), Modifier.weight(1f))
-                StatItem(stringResource(R.string.sleep_bedtime), SleepSummary.hhmm(session.start), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatItem(stringResource(R.string.sleep_deep_ratio), "${SleepSummary.deepRatioPct(session)}%", Modifier.weight(1f))
-                StatItem(stringResource(R.string.sleep_awake_count), "${SleepSummary.awakeCount(session)}", Modifier.weight(1f))
-            }
-        }
-
         val day = SleepSummary.endDate(session)
         val daySessions = remember(sleep, day) {
             SleepSummary.daySessions(sleep, day).sortedBy { it.start }
@@ -152,7 +138,7 @@ fun SleepDetailScreen(
         GhCard {
             Text(stringResource(R.string.sleep_timeline), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LegendDot(deepColor, stringResource(R.string.sleep_deep))
                 LegendDot(lightColor, stringResource(R.string.sleep_light))
                 LegendDot(awakeColor, stringResource(R.string.sleep_awake))
@@ -171,6 +157,20 @@ fun SleepDetailScreen(
                     napColor = napColor,
                     gridColor = scheme.outlineVariant,
                 )
+            }
+        }
+
+        GhCard {
+            Text(stringResource(R.string.sleep_analysis), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatItem(stringResource(R.string.sleep_total), formatMinutesText(session.durationMinutes), Modifier.weight(1f))
+                StatItem(stringResource(R.string.sleep_bedtime), SleepSummary.hhmm(session.start), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatItem(stringResource(R.string.sleep_deep_ratio), "${SleepSummary.deepRatioPct(session)}%", Modifier.weight(1f))
+                StatItem(stringResource(R.string.sleep_awake_count), "${SleepSummary.awakeCount(session)}", Modifier.weight(1f))
             }
         }
 

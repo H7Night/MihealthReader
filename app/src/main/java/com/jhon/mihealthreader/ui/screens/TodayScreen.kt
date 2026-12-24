@@ -1,39 +1,34 @@
 package com.jhon.mihealthreader.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.Nightlight
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jhon.mihealthreader.R
 import com.jhon.mihealthreader.data.ParsedRepository
@@ -43,24 +38,15 @@ import com.jhon.mihealthreader.local.LocalSummary
 import com.jhon.mihealthreader.ui.ExtractionState
 import com.jhon.mihealthreader.ui.Metric
 import com.jhon.mihealthreader.ui.component.GhIconActionButton
-import com.jhon.mihealthreader.ui.component.GhIconPill
-import com.jhon.mihealthreader.ui.component.GhCard
 import com.jhon.mihealthreader.ui.component.GhListRow
 import com.jhon.mihealthreader.ui.component.GhLoadingState
-import com.jhon.mihealthreader.ui.component.GhPillButton
-import com.jhon.mihealthreader.ui.component.GhRing
-import com.jhon.mihealthreader.ui.component.GhStatusPill
-import com.jhon.mihealthreader.ui.component.GhTone
-import com.jhon.mihealthreader.ui.component.GhTintedCard
-import com.jhon.mihealthreader.ui.component.ghRingProgress
-import com.jhon.mihealthreader.ui.component.ghToneContent
 import com.jhon.mihealthreader.ui.component.shouldShowLoading
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TodayScreen(
     parsedRepository: ParsedRepository,
@@ -71,6 +57,8 @@ fun TodayScreen(
     onGoSettings: () -> Unit,
     onStartExtraction: () -> Unit = {},
     onSyncHealthConnect: () -> Unit = {},
+    healthConnectEnabled: Boolean = true,
+    healthConnectMessage: String? = null,
 ) {
     if (shouldShowLoading(dataLoaded)) {
         GhLoadingState()
@@ -92,190 +80,117 @@ fun TodayScreen(
     val napMinutes = naps.sumOf { it.durationMinutes }
     val weekly = remember(workouts, today) { TodaySummary.weeklyWorkouts(workouts, today) }
 
+    val zone = ZoneId.systemDefault()
+    val dayStart = today.atStartOfDay(zone).toEpochSecond()
+    val tomorrowStart = today.plusDays(1).atStartOfDay(zone).toEpochSecond()
+    val todayHeart = heart.firstOrNull { it.time in dayStart until tomorrowStart }
+    val todayResting = resting.firstOrNull { it.time in dayStart until tomorrowStart }
+    val todaySleep = mainSleep?.takeIf { it.end in dayStart until tomorrowStart }
+    val unknown = stringResource(R.string.label_unknown)
+    val sourceDenied = extractionState is ExtractionState.Error &&
+        extractionState.message == stringResource(R.string.extract_error_root_denied)
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding(),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.title_today),
-                style = MaterialTheme.typography.displayLarge,
-                modifier = Modifier.weight(1f),
-            )
-            GhStatusPill(
-                if (!dataLoaded) stringResource(R.string.label_loading)
-                else updateStatusLine(extractionState, summary.lastExtractedAt),
-            )
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GhCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GhRing(
-                        progress = ghRingProgress(weekly.days, 7),
-                        centerValue = stringResource(R.string.today_ring_progress, weekly.days, 7),
-                        centerLabel = stringResource(R.string.today_ring_label),
-                        modifier = Modifier.width(112.dp),
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    Text(
-                        stringResource(R.string.today_workout_minutes, weekly.minutes),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.title_today), style = MaterialTheme.typography.titleLarge)
+                Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)), style = MaterialTheme.typography.bodyMedium)
             }
-            HeroCard(
-                    tone = GhTone.Primary,
-                    icon = Icons.Outlined.DirectionsWalk,
-                    title = stringResource(R.string.metric_steps),
-                    value = todayActivity?.steps?.toString() ?: stringResource(R.string.label_unknown),
-                    unit = stringResource(R.string.unit_steps),
-                    status = todayActivity?.let {
-                        stringResource(
-                            R.string.today_steps_status_distance,
-                            "%.1f".format(it.distanceMeters / 1000f),
-                        )
-                    },
-                    onClick = { onOpenDetail(Metric.STEPS) },
-                )
-            HeroCard(
-                    tone = GhTone.Tertiary,
-                    icon = Icons.Outlined.Nightlight,
-                    title = stringResource(R.string.metric_sleep),
-                    value = mainSleep?.let { formatMinutesCompact(it.durationMinutes + napMinutes) }
-                        ?: stringResource(R.string.label_unknown),
-                    unit = null,
-                    status = when {
-                        mainSleep == null -> null
-                        napMinutes > 0 -> stringResource(R.string.today_sleep_nap, napMinutes)
-                        else -> stringResource(R.string.today_sleep_deep, mainSleep.deepMinutes)
-                    },
-                    onClick = { onOpenDetail(Metric.SLEEP) },
-                )
-            HeroCard(
-                    tone = GhTone.Secondary,
-                    icon = Icons.Outlined.Favorite,
-                    title = stringResource(R.string.metric_hr),
-                    value = heart.firstOrNull()?.value?.toInt()?.toString()
-                        ?: stringResource(R.string.label_unknown),
-                    unit = stringResource(R.string.unit_bpm),
-                    status = stringResource(
-                        R.string.today_hr_resting,
-                        resting.firstOrNull()?.value?.toInt()?.toString()
-                            ?: stringResource(R.string.label_unknown),
-                    ),
-                    onClick = { onOpenDetail(Metric.HR) },
-                )
+            GhIconActionButton(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onGoSettings)
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GhPillButton(
-                text = stringResource(R.string.action_extract),
-                onClick = onStartExtraction,
-                modifier = Modifier.weight(1f),
-                icon = Icons.Outlined.Refresh,
-            )
-            GhPillButton(
-                text = stringResource(R.string.action_sync),
-                onClick = onSyncHealthConnect,
-                modifier = Modifier.weight(1f),
-                icon = Icons.Outlined.Sync,
-            )
-            GhIconActionButton(
-                Icons.Outlined.Settings,
-                stringResource(R.string.nav_settings),
-                onGoSettings,
-            )
-        }
+        Text(
+            updateStatusLine(extractionState, summary.lastExtractedAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (extractionState is ExtractionState.Error) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    stringResource(R.string.today_greeting),
-                    style = MaterialTheme.typography.headlineMedium,
+            Column {
+                DailyReading(
+                    icon = R.drawable.symbol_directions_walk,
+                    label = stringResource(R.string.metric_steps),
+                    value = todayActivity?.let { "${it.steps} ${stringResource(R.string.unit_steps)}" } ?: unknown,
+                    detail = todayActivity?.let { stringResource(R.string.today_steps_status_distance, "%.1f".format(it.distanceMeters / 1000f)) },
+                    onClick = { onOpenDetail(Metric.STEPS) },
                 )
-
-                if (dataLoaded && summary.lastExtractedAt == null) {
-                    GhTintedCard(GhTone.Primary) {
-                        Text(
-                            stringResource(R.string.today_no_data_title),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(R.string.today_no_data_message),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                        )
-                        GhPillButton(stringResource(R.string.action_go_settings), onGoSettings)
-                    }
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Metric.entries.forEach { metric ->
-                        Surface(
-                            onClick = { onOpenDetail(metric) },
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = RoundedCornerShape(50),
-                        ) {
-                            Text(
-                                stringResource(metric.labelRes),
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    stringResource(R.string.section_recent),
-                    style = MaterialTheme.typography.titleLarge,
+                ReadingDivider()
+                DailyReading(
+                    icon = R.drawable.symbol_bedtime,
+                    label = stringResource(R.string.metric_sleep),
+                    value = todaySleep?.let { formatMinutesCompact(it.durationMinutes + napMinutes) } ?: unknown,
+                    detail = todaySleep?.let {
+                        if (napMinutes > 0) stringResource(R.string.today_sleep_nap, napMinutes)
+                        else stringResource(R.string.today_sleep_deep, it.deepMinutes)
+                    },
+                    onClick = { onOpenDetail(Metric.SLEEP) },
                 )
+                ReadingDivider()
+                DailyReading(
+                    icon = R.drawable.symbol_favorite,
+                    label = stringResource(R.string.metric_hr),
+                    value = todayHeart?.let { "${it.value.toInt()} ${stringResource(R.string.unit_bpm)}" } ?: unknown,
+                    detail = todayResting?.let { stringResource(R.string.today_hr_resting, it.value.toInt().toString()) },
+                    onClick = { onOpenDetail(Metric.HR) },
+                )
+            }
+        }
+
+        if (summary.lastExtractedAt == null && extractionState !is ExtractionState.Running) {
+            Text(stringResource(R.string.today_no_data_message), style = MaterialTheme.typography.bodyMedium)
+        }
+        when {
+            sourceDenied -> Button(onClick = onGoSettings) {
+                Text(stringResource(R.string.action_go_settings))
+            }
+            else -> Button(onClick = onStartExtraction, enabled = extractionState !is ExtractionState.Running) {
+                Text(stringResource(if (extractionState is ExtractionState.Error) R.string.action_retry else R.string.action_extract))
+            }
+        }
+        if (healthConnectEnabled) {
+            TextButton(onClick = onSyncHealthConnect) { Text(stringResource(R.string.action_sync)) }
+        }
+        healthConnectMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.today_ring_label), style = MaterialTheme.typography.titleMedium)
+            if (summary.lastExtractedAt == null && workouts.isEmpty()) {
+                Text(stringResource(R.string.label_no_data), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    stringResource(R.string.today_days_active, weekly.days, 7),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    stringResource(R.string.today_workout_minutes, weekly.minutes),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+        }
+
+        if (workouts.isNotEmpty() || sleep.isNotEmpty() || body.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.section_recent), style = MaterialTheme.typography.titleMedium)
                 workouts.firstOrNull()?.let {
-                    GhListRow(
-                        label = it.typeName,
-                        value = stringResource(
-                            R.string.today_recent_workout,
-                            formatDateTime(it.start),
-                            formatDurationText(it.durationSec),
-                        ),
-                        onClick = { onOpenDetail(Metric.WORKOUT) },
-                    )
+                    GhListRow(it.typeName, stringResource(R.string.today_recent_workout, formatDateTime(it.start), formatDurationText(it.durationSec))) {
+                        onOpenDetail(Metric.WORKOUT)
+                    }
                 }
                 sleep.firstOrNull()?.let {
-                    GhListRow(
-                        label = stringResource(R.string.today_recent_sleep),
-                        value = formatMinutesText(it.durationMinutes),
-                        onClick = { onOpenDetail(Metric.SLEEP) },
-                    )
+                    GhListRow(stringResource(R.string.today_recent_sleep), formatMinutesText(it.durationMinutes)) {
+                        onOpenDetail(Metric.SLEEP)
+                    }
                 }
                 body.firstOrNull()?.weightKg?.let {
-                    GhListRow(
-                        label = stringResource(R.string.metric_body),
-                        value = stringResource(R.string.today_recent_weight, it.toString()),
-                        onClick = { onOpenDetail(Metric.BODY) },
-                    )
+                    GhListRow(stringResource(R.string.metric_body), stringResource(R.string.today_recent_weight, it.toString())) {
+                        onOpenDetail(Metric.BODY)
+                    }
                 }
             }
         }
@@ -283,66 +198,35 @@ fun TodayScreen(
 }
 
 @Composable
-private fun HeroCard(
-    tone: GhTone,
-    icon: ImageVector,
-    title: String,
-    value: String,
-    unit: String?,
-    status: String?,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    GhTintedCard(tone = tone, onClick = onClick) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GhIconPill(
-                icon = icon,
-                contentDescription = null,
-                container = ghToneContent(scheme, tone).copy(alpha = 0.10f),
-                contentColor = ghToneContent(scheme, tone),
-                size = 40.dp,
-                iconSize = 20.dp,
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.labelMedium)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    unit?.let {
-                        Text(
-                            " $it",
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(bottom = 2.dp),
-                        )
-                    }
-                }
-                status?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+private fun ReadingDivider() {
+    HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun DailyReading(icon: Int, label: String, value: String, detail: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+        Icon(painterResource(R.drawable.symbol_chevron_right), contentDescription = null, Modifier.size(18.dp))
     }
 }
 
 @Composable
 private fun updateStatusLine(state: ExtractionState, lastExtractedAt: Long?): String = when {
     state is ExtractionState.Running -> stringResource(R.string.today_status_running)
+    state is ExtractionState.Error -> stringResource(R.string.settings_error, state.message)
     lastExtractedAt != null -> stringResource(
         R.string.status_updated,
         Instant.ofEpochMilli(lastExtractedAt).atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("HH:mm")),
+            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
     )
     else -> stringResource(R.string.label_no_data)
 }

@@ -4,9 +4,6 @@ import android.content.Context
 import com.jhon.mihealthreader.discover.PackageScanner
 import com.jhon.mihealthreader.discover.TargetFinder
 import com.jhon.mihealthreader.discover.TargetLocator
-import com.jhon.mihealthreader.dump.DbDumper
-import com.jhon.mihealthreader.dump.Dumper
-import com.jhon.mihealthreader.dump.ManifestWriter
 import com.jhon.mihealthreader.extract.DbExtractor
 import com.jhon.mihealthreader.extract.Extractor
 import com.jhon.mihealthreader.extract.SourceReader
@@ -40,12 +37,6 @@ object PrivilegedModule {
     @Provides
     fun extractor(shell: PrivilegedShell): Extractor =
         DbExtractor(SourceReader { path -> shell.openFile(path) })
-
-    @Provides
-    fun dumper(): Dumper = DbDumper()
-
-    @Provides
-    fun manifestWriter(): ManifestWriter = ManifestWriter()
 
     @Provides
     fun normalizer(): Normalizer = Normalizer()

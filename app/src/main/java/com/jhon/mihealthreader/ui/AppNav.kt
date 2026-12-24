@@ -7,10 +7,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -27,7 +23,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.jhon.mihealthreader.R
 import com.jhon.mihealthreader.data.ExportManager
-import com.jhon.mihealthreader.data.ParsedRepository
 import com.jhon.mihealthreader.local.BackendPreferences
 import com.jhon.mihealthreader.root.ShizukuPermission
 import com.jhon.mihealthreader.ui.component.GhBottomBar
@@ -37,18 +32,17 @@ import com.jhon.mihealthreader.ui.nav.showsBottomBar
 import com.jhon.mihealthreader.ui.screens.ChartsScreen
 import com.jhon.mihealthreader.ui.screens.MetricDestination
 import com.jhon.mihealthreader.ui.screens.MetricDetailScreen
-import com.jhon.mihealthreader.ui.screens.metricDestination
 import com.jhon.mihealthreader.ui.screens.SettingsScreen
 import com.jhon.mihealthreader.ui.screens.SleepDetailScreen
 import com.jhon.mihealthreader.ui.screens.TodayScreen
 import com.jhon.mihealthreader.ui.screens.WorkoutDetailScreen
 import com.jhon.mihealthreader.ui.screens.WorkoutListScreen
-import java.io.File
+import com.jhon.mihealthreader.ui.screens.metricDestination
 
 private val mainTabs = listOf(
-    GhTab(Routes.TODAY, R.string.nav_today, Icons.Outlined.WbSunny),
-    GhTab(Routes.CHARTS, R.string.nav_charts, Icons.Outlined.Insights),
-    GhTab(Routes.SETTINGS, R.string.nav_settings, Icons.Outlined.Settings),
+    GhTab(Routes.TODAY, R.string.nav_today, R.drawable.symbol_wb_sunny),
+    GhTab(Routes.CHARTS, R.string.nav_charts, R.drawable.symbol_show_chart),
+    GhTab(Routes.SETTINGS, R.string.nav_settings, R.drawable.symbol_settings),
 )
 
 @Composable
@@ -91,7 +85,11 @@ fun AppNav(
             composable(Routes.TODAY) {
                 val summary by extractionViewModel.summary.collectAsState()
                 val extractionState by extractionViewModel.state.collectAsState()
+                val healthConnectEnabled by extractionViewModel.healthConnectEnabled.collectAsState()
+                val healthConnectMessage by extractionViewModel.healthConnectMessage.collectAsState()
                 TodayScreen(
+                    healthConnectEnabled = extractionViewModel.healthConnectAvailable && healthConnectEnabled,
+                    healthConnectMessage = healthConnectMessage,
                     parsedRepository = parsedRepository,
                     summary = summary,
                     dataLoaded = dataLoaded,
@@ -191,6 +189,7 @@ fun AppNav(
                         }
                     },
                     onStart = { extractionViewModel.start() },
+                    onUploadDatabase = extractionViewModel::uploadDatabase,
                     healthConnectAvailable = extractionViewModel.healthConnectAvailable,
                     healthConnectEnabled = hcEnabled,
                     healthConnectPermissions = extractionViewModel.healthConnectPermissions,

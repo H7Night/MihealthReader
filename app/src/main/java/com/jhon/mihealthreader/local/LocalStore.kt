@@ -8,6 +8,10 @@ import com.jhon.mihealthreader.parse.SleepSession
 import com.jhon.mihealthreader.parse.SleepStage
 import com.jhon.mihealthreader.parse.StepSample
 import com.jhon.mihealthreader.parse.Workout
+import java.io.File
+import java.util.concurrent.Callable
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -36,7 +40,10 @@ data class LocalSummary(
 
 class LocalStore(private val db: MiHealthDatabase) {
 
-    fun save(data: ParsedData, sourcePackage: String, at: Long): SaveResult {
+    fun save(data: ParsedData, sourcePackage: String, at: Long): SaveResult =
+        db.runInTransaction(Callable { saveRecords(data, sourcePackage, at) })
+
+    private fun saveRecords(data: ParsedData, sourcePackage: String, at: Long): SaveResult {
         val sessionEntities = data.sleep.map {
             SleepSessionEntity(
                 start = it.start,
@@ -93,6 +100,22 @@ class LocalStore(private val db: MiHealthDatabase) {
         )
 
         return SaveResult(newSamples, newStages, newMetrics, newWorkouts, newBody, sessionEntities.size)
+    }
+
+    internal fun writeDatabaseBackup(destination: File) {
+        ZipOutputStream(destination.outputStream().buffered()).use { zip ->
+            db.runInTransaction {
+                // Hold the writer lock while capturing the database and WAL together.
+                val database = File(checkNotNull(db.openHelper.writableDatabase.path))
+                val wal = database.resolveSibling("${database.name}-wal")
+                for (file in listOf(database, wal)) {
+                    if (file == wal && !wal.isFile) continue
+                    zip.putNextEntry(ZipEntry(file.name))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
     }
 
     fun stepSamples(): List<StepSample> = db.stepSampleDao().all().map {

@@ -162,6 +162,27 @@
     <string name="settings_source_root">Root</string>
     <string name="settings_source_shizuku">Shizuku</string>
     <string name="settings_hc_unavailable">Health Connect isn’t available on this device</string>
+    <string name="webdav_title">WebDAV backup</string>
+    <string name="webdav_address">WebDAV HTTPS address</string>
+    <string name="webdav_username">Username</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_test">Test connection and save</string>
+    <string name="webdav_upload">Upload database backup</string>
+    <string name="webdav_close">Close</string>
+    <string name="webdav_working">Connecting or uploading…</string>
+    <string name="webdav_connection_saved">Connection tested and saved</string>
+    <string name="webdav_uploaded">Uploaded %1$s</string>
+    <string name="webdav_credentials_unavailable">Saved credentials are unavailable. Enter them again.</string>
+    <string name="webdav_invalid_connection">Enter a valid HTTPS address and username.</string>
+    <string name="webdav_http_error">The NAS returned HTTP %1$d. Check the address, username and permissions.</string>
+    <string name="webdav_tls_error">Could not verify the NAS HTTPS certificate.</string>
+    <string name="webdav_error">WebDAV operation failed. Check your NAS connection and try again.</string>
+    <string name="webdav_archive">Archive older extraction snapshots</string>
+    <string name="webdav_archived">Uploaded and verified %1$d older snapshots</string>
+    <string name="snapshot_retention_note">Older original snapshots are cleaned up after verification on the NAS. Charts retain the full history.</string>
+    <string name="snapshot_retention_label">Keep snapshots for %1$d months</string>
+    <string name="snapshot_retention_months">%1$d months</string>
+    <string name="today_days_active">%1$d of %2$d days with activity</string>
 </resources>
 
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Today
@@ -29,12 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jhon.mihealthreader.R
 
-data class GhTab(val route: String, @StringRes val labelRes: Int, val icon: ImageVector)
+data class GhTab(val route: String, @StringRes val labelRes: Int, val icon: Int)
 
 @Composable
 fun GhBottomBar(
@@ -45,15 +44,16 @@ fun GhBottomBar(
 ) {
     NavigationBar(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 0.dp,
     ) {
         tabs.forEach { tab ->
             NavigationBarItem(
                 selected = currentRoute == tab.route,
                 onClick = { onSelect(tab.route) },
-                icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                label = { Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelSmall) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                label = { Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelMedium) },
+                alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -75,7 +75,7 @@ fun GhTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+            Icon(painterResource(R.drawable.symbol_arrow_back), stringResource(R.string.action_back))
         }
         Text(
             title,

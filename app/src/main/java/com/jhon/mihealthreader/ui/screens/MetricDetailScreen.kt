@@ -125,7 +125,7 @@ fun MetricDetailScreen(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     latest?.let(::formatChartValue) ?: "—",
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
                 )
                 Text(
                     " $unit",

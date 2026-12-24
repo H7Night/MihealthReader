@@ -1,23 +1,23 @@
 package com.jhon.mihealthreader.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,13 +36,16 @@ import com.jhon.mihealthreader.R
 import com.jhon.mihealthreader.data.ParsedRepository
 import com.jhon.mihealthreader.ui.SportColors
 import com.jhon.mihealthreader.ui.SportIcons
-import com.jhon.mihealthreader.ui.component.GhCard
 import com.jhon.mihealthreader.ui.component.GhEmptyState
 import com.jhon.mihealthreader.ui.component.GhIconPill
 import com.jhon.mihealthreader.ui.component.GhLoadingState
 import com.jhon.mihealthreader.ui.component.GhStatusPill
 import com.jhon.mihealthreader.ui.component.GhTopBar
 import com.jhon.mihealthreader.ui.component.shouldShowLoading
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun WorkoutListScreen(
@@ -90,29 +93,44 @@ fun WorkoutListScreen(
             Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            itemsIndexed(filtered) { i, workout ->
-                GhCard(onClick = { onOpen(indexes[i]) }, modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            val zone = ZoneId.systemDefault()
+            val days = filtered.withIndex().groupBy {
+                Instant.ofEpochSecond(it.value.start).atZone(zone).toLocalDate()
+            }
+            days.forEach { (date, entries) ->
+                item(key = date.toString()) {
+                    Text(
+                        date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(entries, key = { it.index }) { (i, workout) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(indexes[i]) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         GhIconPill(
                             icon = SportIcons.of(workout.type),
                             contentDescription = null,
-                            container = SportColors.of(workout.type).copy(alpha = 0.16f),
+                            container = SportColors.of(workout.type).copy(alpha = 0.12f),
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         )
-                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(workout.typeName, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                formatDateTime(workout.start) + " · " +
-                                    formatDurationText(workout.durationSec) + " · " +
-                                    workout.calories + " kcal · " +
-                                    "${workout.avgHr ?: "—"} bpm",
+                                formatDateTime(workout.start),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                            )
+                            Text(
+                                formatDurationText(workout.durationSec),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             )
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

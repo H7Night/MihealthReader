@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,12 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,26 +31,36 @@ import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import com.jhon.mihealthreader.BuildConfig
 import com.jhon.mihealthreader.R
+import com.jhon.mihealthreader.backup.SnapshotCleanupWorker
+import com.jhon.mihealthreader.backup.SnapshotRetention
+import com.jhon.mihealthreader.backup.WebDavClient
+import com.jhon.mihealthreader.backup.retentionOptions
+import com.jhon.mihealthreader.backup.snapshotArchive
+import com.jhon.mihealthreader.backup.uploadSnapshot
 import com.jhon.mihealthreader.data.ExportManager
 import com.jhon.mihealthreader.local.BackendType
 import com.jhon.mihealthreader.local.LocalSummary
 import com.jhon.mihealthreader.ui.ExtractionState
+import com.jhon.mihealthreader.ui.WebDavDialog
 import com.jhon.mihealthreader.ui.component.GhPageTitle
-import com.jhon.mihealthreader.ui.theme.AppearanceSettings
-import com.jhon.mihealthreader.ui.theme.SettingsDivider
-import com.jhon.mihealthreader.ui.theme.SettingsSection
 import com.jhon.mihealthreader.ui.component.GhPillButton
 import com.jhon.mihealthreader.ui.component.GhSegment
 import com.jhon.mihealthreader.ui.component.GhSegmentedControl
 import com.jhon.mihealthreader.ui.component.GhStatusPill
 import com.jhon.mihealthreader.ui.component.GhSwitchRow
+import com.jhon.mihealthreader.ui.theme.AppearanceSettings
+import com.jhon.mihealthreader.ui.theme.SettingsDivider
+import com.jhon.mihealthreader.ui.theme.SettingsSection
 import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     state: ExtractionState,
     rootGranted: Boolean?,
     summary: LocalSummary,
@@ -55,6 +70,7 @@ fun SettingsScreen(
     onSelectBackend: (BackendType) -> Unit,
     onRequestShizuku: () -> Unit,
     onStart: () -> Unit,
+    onUploadDatabase: suspend (WebDavClient) -> String,
     healthConnectAvailable: Boolean = false,
     healthConnectEnabled: Boolean = false,
     healthConnectPermissions: Set<String> = emptySet(),
@@ -64,6 +80,8 @@ fun SettingsScreen(
     onSyncHealthConnect: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showWebDav by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -74,20 +92,46 @@ fun SettingsScreen(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         if (uri != null) {
-            val file = exportManager.latestNormalized()
-            if (file == null) {
-                exportMessage = context.getString(R.string.settings_export_empty)
-            } else {
-                val ok = runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        file.inputStream().use { it.copyTo(out) }
+            scope.launch {
+                exportMessage = withContext(Dispatchers.IO) {
+                    try {
+                        val input = exportManager.openLatestNormalized()
+                        if (input == null) {
+                            context.getString(R.string.settings_export_empty)
+                        } else {
+                            input.use {
+                                checkNotNull(context.contentResolver.openOutputStream(uri)).use { out ->
+                                    input.copyTo(out)
+                                }
+                            }
+                            "已导出到所选位置"
+                        }
+                    } catch (_: java.io.IOException) {
+                        context.getString(R.string.settings_export_failed)
+                    } catch (_: SecurityException) {
+                        context.getString(R.string.settings_export_failed)
+                    } catch (_: IllegalStateException) {
+                        context.getString(R.string.settings_export_failed)
                     }
-                }.isSuccess
-                exportMessage = context.getString(
-                    if (ok) R.string.settings_export_done else R.string.settings_export_failed,
-                )
+                }
             }
         }
+    }
+    if (showWebDav) {
+        WebDavDialog(
+            onDismiss = { showWebDav = false },
+            upload = { client ->
+                context.getString(R.string.webdav_uploaded, onUploadDatabase(client))
+            },
+            archive = { client ->
+                try {
+                    val count = snapshotArchive(context).backupPending { client.uploadSnapshot(it) }
+                    context.getString(R.string.webdav_archived, count)
+                } finally {
+                    SnapshotCleanupWorker.enqueueNow(context)
+                }
+            },
+        )
     }
 
     Column(
@@ -202,6 +246,15 @@ fun SettingsScreen(
                 }
             }
         }
+        SettingsSection(stringResource(R.string.webdav_title)) {
+            SettingsBody {
+                OutlinedButton(onClick = { showWebDav = true }) {
+                    Text(stringResource(R.string.webdav_title))
+                }
+                SnapshotRetentionSetting()
+            }
+        }
+
         SettingsSection(stringResource(R.string.settings_health_connect)) {
             SettingsBody {
                 if (healthConnectAvailable) {
@@ -260,6 +313,33 @@ private fun backendStatus(granted: Boolean?): String = when (granted) {
     true -> stringResource(R.string.settings_source_granted)
     false -> stringResource(R.string.settings_source_not_granted)
     null -> stringResource(R.string.settings_source_checking)
+}
+
+@Composable
+private fun SnapshotRetentionSetting() {
+    val context = LocalContext.current
+    val retention = remember(context) { SnapshotRetention(context.applicationContext) }
+    var months by remember(retention) { mutableStateOf(retention.months) }
+    var expanded by remember { mutableStateOf(false) }
+
+    Text(stringResource(R.string.snapshot_retention_note), style = MaterialTheme.typography.bodySmall)
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(stringResource(R.string.snapshot_retention_label, months))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            retentionOptions.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.snapshot_retention_months, option)) },
+                    onClick = {
+                        retention.months = option
+                        months = option
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }
 
 private val SUMMARY_FORMAT = DateFormat.getDateTimeInstance(

@@ -22,7 +22,24 @@ class ExportManagerTest {
         snapshot("2026-01-01T00-00-00")
         snapshot("2026-02-01T00-00-00")
         val file = ExportManager(tmp.root).latestNormalized()!!
-        assertEquals("2026-02-01T00-00-00", file.parentFile.parentFile.name)
+        assertEquals("2026-02-01T00-00-00", file.parentFile?.parentFile?.name)
+    }
+
+    @Test
+    fun `single current export takes precedence over legacy snapshots`() {
+        snapshot("2026-02-01T00-00-00")
+        val current = File(tmp.root, "normalized.json").apply { writeText("current") }
+        assertEquals(current, ExportManager(tmp.root).latestNormalized())
+    }
+
+    @Test
+    fun `incomplete legacy snapshot does not hide a valid export`() {
+        snapshot("2026-02-01T00-00-00")
+        snapshot("2026-03-01T00-00-00", withNormalized = false)
+        assertEquals(
+            File(tmp.root, "2026-02-01T00-00-00/parsed/normalized.json"),
+            ExportManager(tmp.root).latestNormalized(),
+        )
     }
 
     @Test
