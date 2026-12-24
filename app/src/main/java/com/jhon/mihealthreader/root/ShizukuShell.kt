@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 internal fun shizukuGranted(ping: Boolean, permissionGranted: Boolean, id: ShellOutput): Boolean =
     ping && permissionGranted && outputIndicatesRoot(id)
 
-class ShizukuShell(context: Context) : PrivilegedShell {
+class ShizukuShell(private val context: Context) : PrivilegedShell {
 
     @Volatile
     private var service: IUserService? = null
@@ -32,15 +32,24 @@ class ShizukuShell(context: Context) : PrivilegedShell {
         }
     }
 
-    init {
+    private var binding = false
+
+    @Synchronized
+    private fun bindIfGranted() {
+        check(Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+            "Shizuku permission is required"
+        }
+        if (binding) return
         val args = Shizuku.UserServiceArgs(
             ComponentName(context.packageName, ShizukuReaderService::class.java.name),
         ).daemon(false).processNameSuffix("reader").debuggable(false).version(1)
         Shizuku.bindUserService(args, connection)
+        binding = true
     }
 
     private fun await(): IUserService {
         if (service == null) {
+            bindIfGranted()
             runCatching { latch.await(15, TimeUnit.SECONDS) }
         }
         return service ?: error("Shizuku user service 未连接")
