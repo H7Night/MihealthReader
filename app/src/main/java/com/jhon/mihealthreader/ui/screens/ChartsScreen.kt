@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -168,19 +168,19 @@ fun ChartsScreen(
 
         GhSectionHeader(stringResource(R.string.section_categories))
         CategoryCard(
-            icon = Icons.Filled.DirectionsRun,
+            icon = Icons.Outlined.DirectionsRun,
             title = stringResource(R.string.category_activity),
             subtitle = stringResource(R.string.tracked_metrics, 2),
             onClick = { onOpenDetail(Metric.STEPS) },
         )
         CategoryCard(
-            icon = Icons.Filled.Bedtime,
+            icon = Icons.Outlined.Bedtime,
             title = stringResource(R.string.category_sleep),
             subtitle = stringResource(R.string.tracked_metrics, 1),
             onClick = onOpenSleepDetail,
         )
         CategoryCard(
-            icon = Icons.Filled.MonitorWeight,
+            icon = Icons.Outlined.MonitorWeight,
             title = stringResource(R.string.category_body),
             subtitle = stringResource(R.string.tracked_metrics, 1),
             onClick = { onOpenDetail(Metric.BODY) },

@@ -106,7 +106,7 @@ fun GhSectionHeader(
 @Composable
 fun GhPageTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.headlineLarge)
+        Text(title, style = MaterialTheme.typography.displayLarge)
         subtitle?.let {
             Text(
                 it,

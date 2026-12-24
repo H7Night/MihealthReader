@@ -30,10 +30,11 @@ import com.jhon.mihealthreader.data.ExportManager
 import com.jhon.mihealthreader.local.BackendType
 import com.jhon.mihealthreader.local.LocalSummary
 import com.jhon.mihealthreader.ui.ExtractionState
-import com.jhon.mihealthreader.ui.component.GhCard
 import com.jhon.mihealthreader.ui.component.GhPageTitle
+import com.jhon.mihealthreader.ui.theme.AppearanceSettings
+import com.jhon.mihealthreader.ui.theme.SettingsDivider
+import com.jhon.mihealthreader.ui.theme.SettingsSection
 import com.jhon.mihealthreader.ui.component.GhPillButton
-import com.jhon.mihealthreader.ui.component.GhSectionHeader
 import com.jhon.mihealthreader.ui.component.GhSegment
 import com.jhon.mihealthreader.ui.component.GhSegmentedControl
 import com.jhon.mihealthreader.ui.component.GhStatusPill
@@ -95,152 +96,163 @@ fun SettingsScreen(
             .statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        GhPageTitle(
-            stringResource(R.string.title_settings),
-            subtitle = stringResource(R.string.settings_subtitle),
-        )
+        GhPageTitle(stringResource(R.string.title_settings))
+        SettingsSection(stringResource(R.string.appearance_section)) { AppearanceSettings() }
 
-        GhSectionHeader(stringResource(R.string.settings_source))
-        GhCard {
-            GhSegmentedControl(
-                options = listOf(
-                    GhSegment(BackendType.ROOT, stringResource(R.string.settings_source_root)),
-                    GhSegment(BackendType.SHIZUKU, stringResource(R.string.settings_source_shizuku)),
-                ),
-                selected = backend,
-                onSelect = onSelectBackend,
-                unselectedContainer = MaterialTheme.colorScheme.surfaceContainerLowest,
-            )
-            Spacer(Modifier.height(12.dp))
-            GhStatusPill(
-                stringResource(
-                    R.string.settings_source_current,
-                    stringResource(
-                        if (backend == BackendType.ROOT) R.string.settings_source_root
-                        else R.string.settings_source_shizuku,
+        SettingsSection(stringResource(R.string.settings_source)) {
+            SettingsBody {
+                GhSegmentedControl(
+                    options = listOf(
+                        GhSegment(BackendType.ROOT, stringResource(R.string.settings_source_root)),
+                        GhSegment(BackendType.SHIZUKU, stringResource(R.string.settings_source_shizuku)),
                     ),
-                    backendStatus(rootGranted),
-                ),
-            )
-            if (backend == BackendType.SHIZUKU && !shizukuGranted) {
+                    selected = backend,
+                    onSelect = onSelectBackend,
+                    unselectedContainer = MaterialTheme.colorScheme.surfaceContainerLowest,
+                )
                 Spacer(Modifier.height(12.dp))
-                GhPillButton(stringResource(R.string.action_request_shizuku), onRequestShizuku)
+                GhStatusPill(
+                    stringResource(
+                        R.string.settings_source_current,
+                        stringResource(
+                            if (backend == BackendType.ROOT) R.string.settings_source_root
+                            else R.string.settings_source_shizuku,
+                        ),
+                        backendStatus(rootGranted),
+                    ),
+                )
+                if (backend == BackendType.SHIZUKU && !shizukuGranted) {
+                    Spacer(Modifier.height(12.dp))
+                    GhPillButton(stringResource(R.string.action_request_shizuku), onRequestShizuku)
+                    Text(
+                        stringResource(R.string.settings_shizuku_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    stringResource(R.string.settings_shizuku_hint),
+                    stringResource(R.string.settings_source_restart),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.settings_source_restart),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
-        GhSectionHeader(stringResource(R.string.settings_extraction))
-        GhCard {
-            Text(summaryText(summary), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(12.dp))
-            when (state) {
-                ExtractionState.Idle -> GhPillButton(stringResource(R.string.action_extract), onStart)
-                is ExtractionState.Running -> {
-                    GhPillButton(stringResource(R.string.action_extracting), {}, enabled = false)
-                    Text(state.step, style = MaterialTheme.typography.bodySmall)
+        SettingsSection(stringResource(R.string.settings_data_group)) {
+            SettingsBody {
+                Text(stringResource(R.string.settings_extraction), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(summaryText(summary), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                when (state) {
+                    ExtractionState.Idle -> GhPillButton(stringResource(R.string.action_extract), onStart)
+                    is ExtractionState.Running -> {
+                        GhPillButton(stringResource(R.string.action_extracting), {}, enabled = false)
+                        Text(state.step, style = MaterialTheme.typography.bodySmall)
+                    }
+                    is ExtractionState.Success -> {
+                        Text(
+                            if (state.newRecords > 0) {
+                                stringResource(R.string.settings_extract_new, state.newRecords)
+                            } else {
+                                stringResource(R.string.settings_extract_none)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        GhPillButton(stringResource(R.string.action_extract_again), onStart)
+                    }
+                    is ExtractionState.Error -> {
+                        Text(
+                            stringResource(R.string.settings_error, state.message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        GhPillButton(stringResource(R.string.action_retry), onStart)
+                    }
                 }
-                is ExtractionState.Success -> {
-                    Text(
-                        if (state.newRecords > 0) {
-                            stringResource(R.string.settings_extract_new, state.newRecords)
+            }
+
+            SettingsDivider()
+            SettingsBody {
+                Text(stringResource(R.string.settings_export), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.settings_export_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                GhPillButton(
+                    text = stringResource(R.string.action_export),
+                    onClick = {
+                        if (exportManager.latestNormalized() == null) {
+                            exportMessage = context.getString(R.string.settings_export_empty)
                         } else {
-                            stringResource(R.string.settings_extract_none)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    GhPillButton(stringResource(R.string.action_extract_again), onStart)
-                }
-                is ExtractionState.Error -> {
+                            exportLauncher.launch(exportManager.defaultExportName())
+                        }
+                    },
+                )
+                exportMessage?.let {
                     Text(
-                        stringResource(R.string.settings_error, state.message),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    GhPillButton(stringResource(R.string.action_retry), onStart)
                 }
             }
         }
-
-        GhSectionHeader(stringResource(R.string.settings_export))
-        GhCard {
-            Text(
-                stringResource(R.string.settings_export_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            GhPillButton(
-                text = stringResource(R.string.action_export),
-                onClick = {
-                    if (exportManager.latestNormalized() == null) {
-                        exportMessage = context.getString(R.string.settings_export_empty)
-                    } else {
-                        exportLauncher.launch(exportManager.defaultExportName())
+        SettingsSection(stringResource(R.string.settings_health_connect)) {
+            SettingsBody {
+                if (healthConnectAvailable) {
+                    GhSwitchRow(
+                        title = stringResource(R.string.settings_sync_hc),
+                        subtitle = null,
+                        checked = healthConnectEnabled,
+                        onCheckedChange = { checked ->
+                            if (checked) healthPermissionLauncher.launch(healthConnectPermissions)
+                            else onToggleHealthConnect(false)
+                        },
+                    )
+                    if (healthConnectEnabled) {
+                        GhPillButton(stringResource(R.string.action_sync), onSyncHealthConnect)
                     }
-                },
-            )
-            exportMessage?.let {
+                    healthConnectMessage?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    GhStatusPill(
+                        stringResource(R.string.settings_hc_unavailable),
+                        container = MaterialTheme.colorScheme.surfaceContainer,
+                    )
+                }
+            }
+        }
+        SettingsSection(stringResource(R.string.settings_about)) {
+            SettingsBody {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    it,
+                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.settings_about_body),
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
-
-        if (healthConnectAvailable) {
-            GhSectionHeader(stringResource(R.string.settings_health_connect))
-            GhSwitchRow(
-                title = stringResource(R.string.settings_sync_hc),
-                subtitle = null,
-                checked = healthConnectEnabled,
-                onCheckedChange = { checked ->
-                    if (checked) healthPermissionLauncher.launch(healthConnectPermissions)
-                    else onToggleHealthConnect(false)
-                },
-            )
-            if (healthConnectEnabled) {
-                GhPillButton(stringResource(R.string.action_sync), onSyncHealthConnect)
-            }
-            healthConnectMessage?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            GhStatusPill(
-                stringResource(R.string.settings_hc_unavailable),
-                container = MaterialTheme.colorScheme.surfaceContainer,
-            )
-        }
-
-        GhSectionHeader(stringResource(R.string.settings_about))
-        GhCard {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-            Text(
-                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                stringResource(R.string.settings_about_body),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
     }
+}
+
+@Composable
+private fun SettingsBody(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.padding(16.dp), content = content)
 }
 
 @Composable

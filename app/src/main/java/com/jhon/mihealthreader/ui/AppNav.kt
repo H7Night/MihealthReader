@@ -8,9 +8,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -46,9 +46,9 @@ import com.jhon.mihealthreader.ui.screens.WorkoutListScreen
 import java.io.File
 
 private val mainTabs = listOf(
-    GhTab(Routes.TODAY, R.string.nav_today, Icons.Filled.WbSunny),
-    GhTab(Routes.CHARTS, R.string.nav_charts, Icons.Filled.Insights),
-    GhTab(Routes.SETTINGS, R.string.nav_settings, Icons.Filled.Settings),
+    GhTab(Routes.TODAY, R.string.nav_today, Icons.Outlined.WbSunny),
+    GhTab(Routes.CHARTS, R.string.nav_charts, Icons.Outlined.Insights),
+    GhTab(Routes.SETTINGS, R.string.nav_settings, Icons.Outlined.Settings),
 )
 
 @Composable
@@ -185,7 +185,10 @@ fun AppNav(
                         backend = it
                     },
                     onRequestShizuku = {
-                        ShizukuPermission.request(1001) { granted -> shizukuGranted = granted }
+                        ShizukuPermission.request(1001) { granted ->
+                            shizukuGranted = granted
+                            extractionViewModel.refreshBackendPermission()
+                        }
                     },
                     onStart = { extractionViewModel.start() },
                     healthConnectAvailable = extractionViewModel.healthConnectAvailable,

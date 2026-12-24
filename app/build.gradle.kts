@@ -86,6 +86,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation("com.materialkolor:material-kolor:4.0.5")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

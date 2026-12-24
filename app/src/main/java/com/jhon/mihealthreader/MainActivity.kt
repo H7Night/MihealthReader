@@ -7,8 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.jhon.mihealthreader.ui.AppNav
 import com.jhon.mihealthreader.ui.ExtractionViewModel
-import com.jhon.mihealthreader.ui.theme.GhTheme
-import com.jhon.mihealthreader.ui.theme.GhWindowEffects
+import com.jhon.mihealthreader.ui.theme.AppearanceTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -20,8 +19,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            GhTheme {
-                GhWindowEffects()
+            AppearanceTheme {
                 AppNav(extractionViewModel)
             }
         }

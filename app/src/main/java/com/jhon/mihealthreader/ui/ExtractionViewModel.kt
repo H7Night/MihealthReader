@@ -89,6 +89,12 @@ class ExtractionViewModel @Inject constructor(
         viewModelScope.launch(io) { runExtraction() }
     }
 
+    fun refreshBackendPermission() {
+        viewModelScope.launch(io) {
+            _rootGranted.value = rootShell.isGranted()
+        }
+    }
+
     /**
      * Foreground auto-refresh: run extraction on app entry unless one is already in progress,
      * root is known to be denied, or the last sync was less than [MIN_AUTO_INTERVAL_MS] ago.

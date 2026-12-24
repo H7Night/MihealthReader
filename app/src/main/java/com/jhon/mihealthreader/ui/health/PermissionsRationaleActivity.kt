@@ -12,7 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jhon.mihealthreader.R
-import com.jhon.mihealthreader.ui.theme.GhTheme
+import com.jhon.mihealthreader.ui.theme.AppearanceTheme
 
 /**
  * Target of the Health Connect rationale intent. Health Connect finishes this page after
@@ -22,7 +22,7 @@ class PermissionsRationaleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            GhTheme {
+            AppearanceTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

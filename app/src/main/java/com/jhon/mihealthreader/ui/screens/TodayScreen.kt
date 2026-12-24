@@ -16,12 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Nightlight
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.Nightlight
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,7 +106,7 @@ fun TodayScreen(
         ) {
             Text(
                 stringResource(R.string.title_today),
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.displayLarge,
                 modifier = Modifier.weight(1f),
             )
             GhStatusPill(
@@ -137,7 +137,7 @@ fun TodayScreen(
             }
             HeroCard(
                     tone = GhTone.Primary,
-                    icon = Icons.Filled.DirectionsWalk,
+                    icon = Icons.Outlined.DirectionsWalk,
                     title = stringResource(R.string.metric_steps),
                     value = todayActivity?.steps?.toString() ?: stringResource(R.string.label_unknown),
                     unit = stringResource(R.string.unit_steps),
@@ -151,7 +151,7 @@ fun TodayScreen(
                 )
             HeroCard(
                     tone = GhTone.Tertiary,
-                    icon = Icons.Filled.Nightlight,
+                    icon = Icons.Outlined.Nightlight,
                     title = stringResource(R.string.metric_sleep),
                     value = mainSleep?.let { formatMinutesCompact(it.durationMinutes + napMinutes) }
                         ?: stringResource(R.string.label_unknown),
@@ -165,7 +165,7 @@ fun TodayScreen(
                 )
             HeroCard(
                     tone = GhTone.Secondary,
-                    icon = Icons.Filled.Favorite,
+                    icon = Icons.Outlined.Favorite,
                     title = stringResource(R.string.metric_hr),
                     value = heart.firstOrNull()?.value?.toInt()?.toString()
                         ?: stringResource(R.string.label_unknown),
@@ -188,16 +188,16 @@ fun TodayScreen(
                 text = stringResource(R.string.action_extract),
                 onClick = onStartExtraction,
                 modifier = Modifier.weight(1f),
-                icon = Icons.Filled.Refresh,
+                icon = Icons.Outlined.Refresh,
             )
             GhPillButton(
                 text = stringResource(R.string.action_sync),
                 onClick = onSyncHealthConnect,
                 modifier = Modifier.weight(1f),
-                icon = Icons.Filled.Sync,
+                icon = Icons.Outlined.Sync,
             )
             GhIconActionButton(
-                Icons.Filled.Settings,
+                Icons.Outlined.Settings,
                 stringResource(R.string.nav_settings),
                 onGoSettings,
             )
