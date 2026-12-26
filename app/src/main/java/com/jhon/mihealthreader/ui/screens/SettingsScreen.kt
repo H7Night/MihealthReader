@@ -18,6 +18,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import com.jhon.mihealthreader.ui.theme.SettingsAction
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +76,7 @@ internal fun SettingsScreen(
     onRequestShizuku: () -> Unit,
     onStart: () -> Unit,
     onUploadDatabase: suspend (WebDavClient) -> String,
+    onDetailChanged: (Boolean) -> Unit = {},
     healthConnectAvailable: Boolean = false,
     healthConnectEnabled: Boolean = false,
     healthConnectPermissions: Set<String> = emptySet(),
@@ -79,6 +85,10 @@ internal fun SettingsScreen(
     onHealthPermissionsResult: (Boolean) -> Unit = {},
     onSyncHealthConnect: () -> Unit = {},
 ) {
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    fun navigate(value: SettingsPage?) { page = value }
+    LaunchedEffect(page) { onDetailChanged(page != null) }
+    BackHandler(page != null) { navigate(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showWebDav by remember { mutableStateOf(false) }
@@ -104,7 +114,7 @@ internal fun SettingsScreen(
                                     input.copyTo(out)
                                 }
                             }
-                            "已导出到所选位置"
+                            context.getString(R.string.settings_export_done)
                         }
                     } catch (_: java.io.IOException) {
                         context.getString(R.string.settings_export_failed)
@@ -136,13 +146,45 @@ internal fun SettingsScreen(
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(remember(page) { androidx.compose.foundation.ScrollState(0) })
             .statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        GhPageTitle(stringResource(R.string.title_settings))
-        SettingsSection(stringResource(R.string.appearance_section)) { AppearanceSettings() }
+        if (page == null) {
+            GhPageTitle(stringResource(R.string.title_settings))
+            SettingsSection(stringResource(R.string.settings_source)) {
+                SettingsAction(
+                    stringResource(R.string.settings_source),
+                    stringResource(if (backend == BackendType.ROOT) R.string.settings_source_root else R.string.settings_source_shizuku),
+                ) { navigate(SettingsPage.Source) }
+            }
+            SettingsSection(stringResource(R.string.settings_data_group)) {
+                SettingsAction(stringResource(R.string.settings_extraction)) { navigate(SettingsPage.Data) }
+                SettingsDivider()
+                SettingsAction(stringResource(R.string.settings_export)) { navigate(SettingsPage.Data) }
+                SettingsDivider()
+                SettingsAction(stringResource(R.string.webdav_title)) { showWebDav = true }
+                SettingsDivider()
+                SettingsAction(stringResource(R.string.snapshot_retention_title)) { navigate(SettingsPage.Retention) }
+            }
+            SettingsSection(stringResource(R.string.settings_health_connect)) {
+                SettingsAction(stringResource(R.string.settings_health_connect),
+                    stringResource(if (healthConnectEnabled) R.string.setting_enabled else R.string.setting_disabled),
+                ) { navigate(SettingsPage.Health) }
+            }
+            SettingsSection(stringResource(R.string.settings_general)) {
+                AppearanceSettings()
+                SettingsDivider()
+                SettingsAction(stringResource(R.string.settings_about), BuildConfig.VERSION_NAME) { navigate(SettingsPage.About) }
+            }
+        } else {
+            TextButton(onClick = { navigate(null) }) { Text(stringResource(R.string.action_back)) }
+        }
+        if (page == SettingsPage.Retention) {
+            SettingsSection(stringResource(R.string.snapshot_retention_title)) { SettingsBody { SnapshotRetentionSetting() } }
+        }
 
+        if (page == SettingsPage.Source) {
         SettingsSection(stringResource(R.string.settings_source)) {
             SettingsBody {
                 GhSegmentedControl(
@@ -162,7 +204,7 @@ internal fun SettingsScreen(
                             if (backend == BackendType.ROOT) R.string.settings_source_root
                             else R.string.settings_source_shizuku,
                         ),
-                        backendStatus(rootGranted),
+                        backendStatus(if (backend == BackendType.SHIZUKU) shizukuGranted else rootGranted),
                     ),
                 )
                 if (backend == BackendType.SHIZUKU && !shizukuGranted) {
@@ -174,15 +216,12 @@ internal fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.settings_source_restart),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
             }
         }
+        }
 
+        if (page == SettingsPage.Data) {
         SettingsSection(stringResource(R.string.settings_data_group)) {
             SettingsBody {
                 Text(stringResource(R.string.settings_extraction), style = MaterialTheme.typography.titleMedium)
@@ -221,11 +260,7 @@ internal fun SettingsScreen(
             SettingsBody {
                 Text(stringResource(R.string.settings_export), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.settings_export_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
                 Spacer(Modifier.height(8.dp))
                 GhPillButton(
                     text = stringResource(R.string.action_export),
@@ -246,15 +281,10 @@ internal fun SettingsScreen(
                 }
             }
         }
-        SettingsSection(stringResource(R.string.webdav_title)) {
-            SettingsBody {
-                OutlinedButton(onClick = { showWebDav = true }) {
-                    Text(stringResource(R.string.webdav_title))
-                }
-                SnapshotRetentionSetting()
-            }
         }
 
+
+        if (page == SettingsPage.Health) {
         SettingsSection(stringResource(R.string.settings_health_connect)) {
             SettingsBody {
                 if (healthConnectAvailable) {
@@ -285,6 +315,8 @@ internal fun SettingsScreen(
                 }
             }
         }
+        }
+        if (page == SettingsPage.About) {
         SettingsSection(stringResource(R.string.settings_about)) {
             SettingsBody {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
@@ -293,12 +325,9 @@ internal fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    stringResource(R.string.settings_about_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+
             }
+        }
         }
     }
 }
@@ -342,21 +371,19 @@ private fun SnapshotRetentionSetting() {
     }
 }
 
-private val SUMMARY_FORMAT = DateFormat.getDateTimeInstance(
-    DateFormat.MEDIUM,
-    DateFormat.SHORT,
-    Locale.getDefault(),
-)
+private enum class SettingsPage { Source, Data, Retention, Health, About }
 
 @Composable
 internal fun summaryText(summary: LocalSummary): String {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val summaryFormat = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
     val last = summary.lastExtractedAt
     val whenText = if (last == null) {
         stringResource(R.string.settings_never_synced)
     } else {
         stringResource(
             R.string.settings_last_sync,
-            SUMMARY_FORMAT.format(Date.from(Instant.ofEpochMilli(last))),
+            summaryFormat.format(Date.from(Instant.ofEpochMilli(last))),
         )
     }
     return stringResource(R.string.settings_summary, whenText, summary.stepSamples, summary.sleepSessions)

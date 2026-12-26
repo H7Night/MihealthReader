@@ -16,6 +16,10 @@ class MainActivity : ComponentActivity() {
 
     private val extractionViewModel: ExtractionViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.jhon.mihealthreader.ui.theme.languageContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

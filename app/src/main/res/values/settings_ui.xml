@@ -1,0 +1,6 @@
+<resources>
+    <string name="snapshot_retention_title">Snapshot retention</string>
+    <string name="settings_general">General</string>
+    <string name="setting_enabled">On</string>
+    <string name="setting_disabled">Off</string>
+</resources>

@@ -28,6 +28,7 @@ android {
     namespace = "com.jhon.mihealthreader"
     compileSdk = 36
 
+    bundle { language { enableSplit = false } }
     defaultConfig {
         applicationId = "com.jhon.mihealthreader"
         minSdk = 26

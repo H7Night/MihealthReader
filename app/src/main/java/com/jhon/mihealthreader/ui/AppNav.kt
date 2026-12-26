@@ -51,6 +51,7 @@ fun AppNav(
 ) {
     val parsedRepository = extractionViewModel.parsedRepository
     val exportsDir = extractionViewModel.exportsDir
+    var settingsDetail by remember { mutableStateOf(false) }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -60,7 +61,7 @@ fun AppNav(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showsBottomBar(currentRoute)) {
+            if (!settingsDetail && showsBottomBar(currentRoute)) {
                 GhBottomBar(
                     tabs = mainTabs,
                     currentRoute = currentRoute,
@@ -172,6 +173,7 @@ fun AppNav(
                 var backend by remember { mutableStateOf(backendPrefs.get()) }
                 var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
                 SettingsScreen(
+                    onDetailChanged = { settingsDetail = it },
                     state = state,
                     rootGranted = rootGranted,
                     summary = summary,

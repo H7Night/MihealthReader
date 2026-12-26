@@ -8,12 +8,12 @@ import java.time.Instant
 import java.util.Date
 import java.util.Locale
 
-private val DATE_TIME = DateFormat.getDateTimeInstance(
+private val DATE_TIME get() = DateFormat.getDateTimeInstance(
     DateFormat.SHORT,
     DateFormat.SHORT,
     Locale.getDefault(),
 )
-private val DATE_ONLY = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
+private val DATE_ONLY get() = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
 
 internal fun formatDateTime(epochSeconds: Long): String =
     DATE_TIME.format(Date.from(Instant.ofEpochSecond(epochSeconds)))
